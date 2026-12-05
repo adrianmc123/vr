@@ -108,7 +108,11 @@
       // 2. Configuración de color consistente para iOS y Android
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
+     renderer.toneMappingExposure = 1.5; // Sube el brillo general (estaba en 1.0)
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+dirLight.position.set(2, 4, 3);
+scene.add(dirLight);
 
       // 3. Iluminación PBR mediante HDRI (IBL)
       const rgbeLoader = new RGBELoader();
