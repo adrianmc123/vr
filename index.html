@@ -138,7 +138,8 @@
         const model = gltf.scene;
 
         // Ajusta escala y posición según el tamaño de tu exportación
-        model.scale.set(0.5, 0.5, 0.5);
+        model.scale.set(0.05, 0.05, 0.05);
+        model.rotation.set(0, 0, Math.PI);
         model.position.set(0, 0, 0);
         anchor.group.add(model);
 
@@ -169,6 +170,13 @@
       });
     };
 
+const mindarThree = new MindARThree({
+  container: document.querySelector('#ar-container'),
+  imageTargetSrc: './targets.mind',
+  filterMinCF: 0.0001, // Reduce el temblor cuando el celular está quieto (más bajo = más estable)
+  filterBeta: 0.001,   // Suaviza el movimiento al mover la cámara
+});
+    
     btnStart.addEventListener('click', iniciarAR);
   </script>
 </body>
