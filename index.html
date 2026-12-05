@@ -145,7 +145,7 @@ scene.add(dirLight);
   // 2. Orientación:
   // Usa (0, 0, 0) si el modelo ya viene derecho (eje Y arriba) y lo ves en pantalla vertical.
   // Usa (Math.PI / 2, 0, 0) si quieres que quede "parado" sobre una hoja en una mesa.
-  model.rotation.set(0, 90, 0);
+  model.rotation.set(1, 0, 0);
 
   // 3. Centrar automáticamente y pegar la base a la superficie (Z = 0)
   const box = new THREE.Box3().setFromObject(model);
