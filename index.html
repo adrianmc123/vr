@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Prueba Manual 3D - WebAR</title>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #111;
+    }
+    #ar-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Pantalla inicial para desbloquear permisos en iOS/Android */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 15, 15, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+    .btn {
+      background: #ffffff;
+      color: #111111;
+      border: none;
+      padding: 14px 28px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+    /* Botón de interacción que aparece al detectar la página */
+    #ui-controls {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: none;
+    }
+  </style>
+
+  <!-- Mapa de librerías (Three.js + MindAR) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <div id="start-overlay">
+    <h2>Manual Interactivo 3D</h2>
+    <p>Apunta la cámara a la página impresa después de iniciar.</p>
+    <button id="btn-start" class="btn">Iniciar Cámara AR</button>
+  </div>
+
+  <div id="ar-container"></div>
+
+  <div id="ui-controls">
+    <button id="btn-anim" class="btn">Reproducir / Pausar Animación</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { MindARThree } from 'mindar-image-three';
+
+    const startOverlay = document.getElementById('start-overlay');
+    const btnStart = document.getElementById('btn-start');
+    const uiControls = document.getElementById('ui-controls');
+    const btnAnim = document.getElementById('btn-anim');
+
+    let mixer = null;
+    let action = null;
+    let isPlaying = false;
+
+    const iniciarAR = async () => {
+      startOverlay.style.display = 'none';
+
+      // 1. Inicializar MindAR apuntando a tu archivo compilado
+      const mindarThree = new MindARThree({
+        container: document.querySelector('#ar-container'),
+        imageTargetSrc: './targets.mind',
+      });
+
+      const { renderer, scene, camera } = mindarThree;
+
+      // 2. Configuración de color consistente para iOS y Android
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+
+      // 3. Iluminación PBR mediante HDRI (IBL)
+      const rgbeLoader = new RGBELoader();
+      rgbeLoader.load('./hdri.jpg', (texture) => {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = texture; // Ilumina y da reflejos a materiales PBR
+      });
+
+      // Luz de apoyo suave (por si el modelo tiene zonas muy oscuras)
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5);
+      scene.add(hemiLight);
+
+      // 4. Ancla para la Página 1 (índice 0 en targets.mind)
+      const anchor = mindarThree.addAnchor(0);
+
+      // Mostrar/ocultar el botón cuando la cámara detecta o pierde la página
+      anchor.onTargetFound = () => {
+        uiControls.style.display = 'block';
+      };
+      anchor.onTargetLost = () => {
+        uiControls.style.display = 'none';
+      };
+
+      // 5. Cargar el modelo .glb y su animación
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load('./modelo.glb', (gltf) => {
+        const model = gltf.scene;
+
+        // Ajusta escala y posición según el tamaño de tu exportación
+        model.scale.set(0.5, 0.5, 0.5);
+        model.position.set(0, 0, 0);
+        anchor.group.add(model);
+
+        // Configurar la animación si el .glb contiene clips
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(model);
+          action = mixer.clipAction(gltf.animations[0]);
+          action.play();
+          action.paused = true; // Empieza pausada hasta que el usuario toque el botón
+        }
+      });
+
+      // 6. Control del botón de interacción
+      btnAnim.addEventListener('click', () => {
+        if (!action) return;
+        isPlaying = !isPlaying;
+        action.paused = !isPlaying;
+      });
+
+      // 7. Arrancar la cámara y el ciclo de render
+      await mindarThree.start();
+      const clock = new THREE.Clock();
+
+      renderer.setAnimationLoop(() => {
+        const delta = clock.getDelta();
+        if (mixer) mixer.update(delta);
+        renderer.render(scene, camera);
+      });
+    };
+
+    btnStart.addEventListener('click', iniciarAR);
+  </script>
+</body>
+</html>
