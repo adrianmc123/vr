@@ -176,6 +176,11 @@ const mindarThree = new MindARThree({
   filterMinCF: 0.0001, // Reduce el temblor cuando el celular está quieto (más bajo = más estable)
   filterBeta: 0.001,   // Suaviza el movimiento al mover la cámara
 });
+    renderer.toneMappingExposure = 1.5; // Sube el brillo general (estaba en 1.0)
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+dirLight.position.set(2, 4, 3);
+scene.add(dirLight);
     
     btnStart.addEventListener('click', iniciarAR);
   </script>
