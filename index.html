@@ -97,11 +97,11 @@
     const iniciarAR = async () => {
       startOverlay.style.display = 'none';
 
-     const mindarThree = new MindARThree({
+ const mindarThree = new MindARThree({
   container: document.querySelector('#ar-container'),
   imageTargetSrc: './targets.mind',
-  filterMinCF: 0.0001, // Reduce el temblor cuando el celular está quieto (más bajo = más estable)
-  filterBeta: 0.001,   // Suaviza el movimiento al mover la cámara
+  filterMinCF: 0.0001, // Frena el temblor cuando el celular está quieto
+  filterBeta: 0.01,    // Evita que el modelo se atrase o deslice al mover la cámara
 });
       const { renderer, scene, camera } = mindarThree;
 
@@ -135,17 +135,34 @@ scene.add(dirLight);
       anchor.onTargetLost = () => {
         uiControls.style.display = 'none';
       };
+//impoirtación del modelo
+   gltfLoader.load('./modelo.glb', (gltf) => {
+  const model = gltf.scene;
 
-      // 5. Cargar el modelo .glb y su animación
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.load('./modelo.glb', (gltf) => {
-        const model = gltf.scene;
+  // 1. Escala
+  model.scale.set(0.05, 0.05, 0.05);
 
-        // Ajusta escala y posición según el tamaño de tu exportación
-        model.scale.set(0.05, 0.05, 0.05);
-        model.rotation.set(0, 0, Math.PI);
-        model.position.set(0, 0, 0);
-        anchor.group.add(model);
+  // 2. Orientación:
+  // Usa (0, 0, 0) si el modelo ya viene derecho (eje Y arriba) y lo ves en pantalla vertical.
+  // Usa (Math.PI / 2, 0, 0) si quieres que quede "parado" sobre una hoja en una mesa.
+  model.rotation.set(Math.PI / 2, 0, 0);
+
+  // 3. Centrar automáticamente y pegar la base a la superficie (Z = 0)
+  const box = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.y -= center.y;
+  model.position.z -= box.min.z; // Pega la parte trasera/base justo al plano de la imagen
+
+  anchor.group.add(model);
+
+  if (gltf.animations && gltf.animations.length > 0) {
+    mixer = new THREE.AnimationMixer(model);
+    action = mixer.clipAction(gltf.animations[0]);
+    action.play();
+    action.paused = true;
+  }
+});
 
         // Configurar la animación si el .glb contiene clips
         if (gltf.animations && gltf.animations.length > 0) {
